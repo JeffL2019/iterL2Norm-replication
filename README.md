@@ -1,28 +1,43 @@
 # iterL2Norm-replication
-Replication of “IterL2Norm: Fast Iterative L2-Normalization” (Ye et al., DATE 2025) in PyTorch: precision, convergence, and OPT-125M perplexity experiments.
+PyTorch replication of “IterL2Norm: Fast Iterative L2-Normalization” (Ye et al., DATE 2025).
+
+IterL2Norm computes LayerNorm with only multiply and add: it guesses 1/√m from the exponent of m, then corrects the guess a few times. No square root or division, so LayerNorm can run on an AI accelerator instead of the host.
 
 ## Files
-- `iterl2norm.py`: the paper's method. It computes LayerNorm by finding 1/√m from an exponent-based guess plus iterative multiply-add corrections, with no square root or division.
-- `fisr.py`: the baseline the paper compares against. It finds 1/√m with the Quake III fast inverse square root (bit trick plus one Newton step), in FP32 and BFloat16 only.
-- `exp1_precision.py`: reproduces Fig. 3, the precision across input lengths 64–1024 in FP32, FP16, and BFloat16.
+- `iterl2norm.py`: the paper's method.
+- `fisr.py`: baseline, using the Quake III fast inverse square root (FP32 and BF16 only).
+- `exp1_precision.py`: Fig. 3, error across input lengths.
+- `exp2_convergence.py`: Fig. 4, error vs. number of iterations.
 
 ## Results
 
-### Experiment 1: precision across input lengths (Fig. 3)
+### Exp 1: precision across input lengths (Fig. 3)
+![Precision across input lengths](results/exp1_precision.png)
 
-![IterL2Norm precision across input lengths](results/exp1_precision.png)
+1,000 random vectors per length, uniform in (−1, 1), 5 iterations, vs. PyTorch `layer_norm`. Lengths 64–1024 in steps of 64 (assumed; the paper doesn't list them).
 
-Setup: 1,000 random vectors per length, uniform in (−1, 1), 5 iterations, compared against PyTorch's `layer_norm` in FP32. Lengths are 64 to 1024 in steps of 64 (the paper does not list its exact lengths).
-
-| Format | Average error (mine) | Average error (paper) |
+| Format | Avg error (mine) | Avg error (paper) |
 |---|---|---|
 | FP32 | 1.62e-4 | 2.23e-4 |
 | FP16 | 3.85e-4 | 5.26e-4 |
 | BF16 | 2.65e-3 | 3.07e-3 |
 
-**Takeaways**
+- **Averages reproduce** in all three formats.
+- **FP16 and BF16 are flat:** format rounding sets their error.
+- **FP32 swings ~50× between lengths.** λ comes from m's exponent, so λm depends on where m falls between two powers of 2. Near 0.5, 5 steps converge fully (~1e-5, e.g. d = 512); near 0.8, they don't (~6e-4, e.g. d = 704).
+- **Max errors don't reproduce** (mine ~2e-3 to 3e-2, paper 0.49–0.68). Likely FPGA hardware details.
 
-- **The average precision reproduces.** All three formats land within about 30% of the paper, in the same order.
-- **FP16 and BF16 are flat across lengths**, because their error is set by the format's rounding, not by the algorithm.
-- **FP32 swings by about 50× between neighboring lengths.** The update converges at a rate of |1 − 2λm| per step, and λ is set from the exponent of m alone. So λm depends on where m = ‖y‖² falls between two powers of 2. Just above a power of 2, λm ≈ 0.5 and five steps converge almost fully (about 1e-5 error, e.g. d = 512, 960, 1024). Just below the next one, λm approaches 0.8, each step only halves the error, and five steps leave up to about 6e-4 (e.g. d = 704). Because m ≈ d/3 for these inputs, this shows up as the sawtooth in the FP32 line.
-- **Max errors do not reproduce.** My errors are about 2e-3 to 3e-2; the paper reports 0.49 to 0.68 from its FPGA implementation, as rare outliers. These likely come from hardware details (such as adder rounding) that plain PyTorch arithmetic does not model.
+### Exp 2: convergence vs. iterations (Fig. 4)
+![Convergence vs. iterations](results/exp2_convergence.png)
+
+1,000 random vectors, 0–10 iterations, at the paper's d = 1024 plus d = 704 (the slowest length from Exp 1, my addition).
+
+| Iterations | d = 1024 FP32 | d = 1024 BF16 | d = 704 FP32 | d = 704 BF16 |
+|---|---|---|---|---|
+| 0 | 1.6e-1 | 1.6e-1 | 3.8e-2 | 3.9e-2 |
+| 5 | 1.3e-5 | 2.3e-3 | 6.3e-4 | 3.9e-3 |
+| 10 | 1.3e-5 | 2.3e-3 | 8.2e-6 | 3.9e-3 |
+
+- **d = 1024 reproduces the paper:** all formats flatten by step 5 (BF16 by step 2, FP16 by step 3).
+- **For FP32 it depends on length:** at d = 704, FP32 is still improving at step 10. FP16 and BF16 hit their rounding floor early either way.
+- **FP32's 1.3e-5 floor is PyTorch's ε,** not the algorithm. `layer_norm` adds ε = 1e-5; against ε = 0 the error drops to 4.9e-7 (5 steps) and 4.0e-8 (10 steps). The paper's Table I reports 1.3e-5 for FP32 at d = 768, likely the same floor.

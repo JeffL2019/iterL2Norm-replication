@@ -2,7 +2,7 @@
 Experiment 1: precision across input lengths (reproduces Fig. 3)
 
 Paper setup (Section V-A):
-    - lengths 64 <= d <= 1024        (assumed here: steps of 64)
+    - lengths 64 <= d <= 1024        (assumed steps of 64)
     - FP32, FP16, BFloat16
     - 1,000 random vectors per length, uniform in (-1, 1)
     - 5 iteration steps
@@ -38,7 +38,7 @@ def measure(d, dtype, seed=0):
     """Average and max absolute error for 1,000 random vectors of length d."""
     torch.manual_seed(seed)
     x = torch.rand(N_VECTORS, d) * 2 - 1
-    ref = torch.nn.functional.layer_norm(x, (d,))          # ground truth, FP32
+    ref = torch.nn.functional.layer_norm(x, (d,)) # ground truth, FP32
     out = iterl2norm(x.to(dtype), n_iters=N_ITERS).float()
     err = (out - ref).abs()
     return err.mean().item(), err.max().item()

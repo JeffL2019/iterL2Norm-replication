@@ -9,6 +9,7 @@ IterL2Norm computes LayerNorm with only multiply and add: it guesses 1/√m from
 - `exp1_precision.py`: Fig. 3, error across input lengths.
 - `exp2_convergence.py`: Fig. 4, error vs. number of iterations.
 - `exp3_vs_fisr.py`: Table I, IterL2Norm vs. FISR at OPT lengths.
+- `exp4_opt.py`: Table IV, perplexity of OPT-125M with IterL2Norm in place of LayerNorm.
 
 ## Results
 

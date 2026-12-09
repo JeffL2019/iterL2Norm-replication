@@ -10,7 +10,7 @@ import math
 import torch
 
 
-def iterl2norm(x, n_iters=5, gamma=None, beta=None, lam_coef=0.4):
+def iterl2norm(x, n_iters=5, gamma=None, beta=None, lam_coef=0.4, acc_dtype=None):
     """
     Layer normalization using IterL2Norm instead of sqrt and division.
 
@@ -21,31 +21,35 @@ def iterl2norm(x, n_iters=5, gamma=None, beta=None, lam_coef=0.4):
     gamma    : scale parameters, shape (d,). Default: all ones.
     beta     : shift parameters, shape (d,). Default: all zeros.
     lam_coef : constant in the update-rate formula (0.4, from Fig. 2a)
+    acc_dtype: format for the sum m and the iterations. Default: same as x.
+               FP16 can overflow m (max 65,504), so pass torch.float32 to
+               accumulate wider, as hardware adders often do.
     """
     d = x.shape[-1]
 
     # Shift the mean to zero 
     y = x - x.mean(dim=-1, keepdim=True)
 
-    # Squared length of y
-    m = (y * y).sum(dim=-1, keepdim=True)
+    # Squared length of y (optionally summed in a wider format)
+    y_acc = y if acc_dtype is None else y.to(acc_dtype)
+    m = (y_acc * y_acc).sum(dim=-1, keepdim=True)
 
     # Starting point a0 and step size lambda
     _, e = torch.frexp(m)
     e = e.to(torch.float32)
 
     # Eq. (6): a0 = 2^(-(E - bias + 1)/2) = 2^(-e/2)
-    a = torch.exp2(-e / 2).to(x.dtype)
+    a = torch.exp2(-e / 2).to(m.dtype)
 
     # Eq. (10): lambda = 0.4 * 2^(-(E - bias)) = 0.4 * 2^(-(e - 1))
-    lam = (lam_coef * torch.exp2(-(e - 1))).to(x.dtype)
+    lam = (lam_coef * torch.exp2(-(e - 1))).to(m.dtype)
 
     # Iterate toward a = 1/sqrt(m)
     for _ in range(n_iters):
         a = a + lam * m * a * (1 - m * a * a)
 
     # Normalize, then scale and shift
-    y_hat = math.sqrt(d) * a * y
+    y_hat = (math.sqrt(d) * a).to(x.dtype) * y
 
     if gamma is not None:
         y_hat = gamma * y_hat

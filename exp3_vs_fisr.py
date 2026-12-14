@@ -46,7 +46,7 @@ def measure(d, dtype, seed=0):
     """Average absolute error of IterL2Norm and FISR for 1,000 random vectors of length d."""
     torch.manual_seed(seed)
     x = torch.rand(N_VECTORS, d) * 2 - 1
-    ref = torch.nn.functional.layer_norm(x, (d,))          # ground truth, FP32
+    ref = torch.nn.functional.layer_norm(x, (d,)) # ground truth, FP32
     err_iter = (iterl2norm(x.to(dtype), n_iters=N_ITERS).float() - ref).abs().mean().item()
     err_fisr = (fisr_layernorm(x.to(dtype)).float() - ref).abs().mean().item()
     return err_iter, err_fisr
@@ -67,7 +67,7 @@ def plot(mine, path):
         ax.set_xticks(LENGTHS)
         ax.set_xticklabels([str(d) for d in LENGTHS], rotation=45)
         if name == "FP32":
-            ax.set_yscale("log")   # FP32 spans 4 orders of magnitude; BF16 stays near 2e-3
+            ax.set_yscale("log") # FP32 spans 4 orders of magnitude; BF16 stays near 2e-3
         ax.set_title(name, color="#191919", loc="left")
         ax.set_xlabel("input length d", color="#666666")
         ax.grid(True, color="#e7e7e7", linewidth=0.8)

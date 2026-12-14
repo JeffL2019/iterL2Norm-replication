@@ -37,7 +37,7 @@ def measure(d, dtype, n_iters, seed=0):
     """Average absolute error for 1,000 random vectors of length d."""
     torch.manual_seed(seed)
     x = torch.rand(N_VECTORS, d) * 2 - 1
-    ref = torch.nn.functional.layer_norm(x, (d,))          # ground truth, FP32
+    ref = torch.nn.functional.layer_norm(x, (d,)) # ground truth, FP32
     out = iterl2norm(x.to(dtype), n_iters=n_iters).float()
     return (out - ref).abs().mean().item()
 

@@ -38,7 +38,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from iterl2norm import iterl2norm
 
 MODEL = "facebook/opt-125m"
-CHUNK = 1024                      # tokens per forward pass (non-overlapping)
+CHUNK = 1024 # tokens per forward pass (non-overlapping)
 STEPS = [3, 4, 5, 10]
 FP16_MAX = 65504.0
 # name: (model format, format for the sum m and the iterations)
@@ -60,11 +60,11 @@ class IterL2NormLayer(torch.nn.Module):
 
     def __init__(self, layernorm, n_iters, acc_dtype=None):
         super().__init__()
-        self.weight = layernorm.weight      # trained gamma
-        self.bias = layernorm.bias          # trained beta
+        self.weight = layernorm.weight # trained gamma
+        self.bias = layernorm.bias # trained beta
         self.n_iters = n_iters
         self.acc_dtype = acc_dtype
-        self.max_m = 0.0                    # largest sum of squares seen (for the FP16 check)
+        self.max_m = 0.0 # largest sum of squares seen (for the FP16 check)
 
     def forward(self, x):
         y = x.float() - x.float().mean(dim=-1, keepdim=True)
@@ -99,7 +99,7 @@ def perplexity(model, ids):
         chunk = ids[:, start:start + CHUNK].to(DEVICE)
         if chunk.size(1) < 2:
             break
-        logits = model(chunk).logits.float()                  # loss in FP32 for every format
+        logits = model(chunk).logits.float() # loss in FP32 for every format
         nll = torch.nn.functional.cross_entropy(
             logits[0, :-1], chunk[0, 1:], reduction="sum")
         total_nll += nll.item()
